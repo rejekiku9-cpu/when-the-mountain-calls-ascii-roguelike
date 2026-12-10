@@ -1,4 +1,4 @@
-// Screenshot scenes behind ?shot=cover|encounter|changed|end.
+// game/src/shots.js — screenshot scene staging behind ?shot=cover|encounter|changed|end.
 //
 // Each scene stages the real game rules forward from a fresh world for a fixed
 // number of scripted steps — a deterministic autopilot walking east along the pass.
@@ -7,7 +7,8 @@
 //
 //   cover   - a few real turns of mid-run play (HUD + quest panels live)
 //   encounter - walk until a gear-counterable encounter shows the "use gear" choice
-//   changed   - cross two regions, re-enter region 1 to trigger the pass change
+//   changed   - cross two regions, then walk back west into region 1 to trigger
+//               the pass change
 //   end       - a reckless always-fight pilot; the run ends, win or die
 //
 // Exports stageShot(name, seed): builds a state, scripts the actions, returns

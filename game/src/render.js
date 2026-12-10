@@ -1,45 +1,56 @@
 // game/src/render.js — ASCII/canvas renderer.
-// Job: turn game state into pixels on a single canvas, drawn as monospace ASCII.
-//   • Map: nine region tilesets (walls, floors, doors, gates, entries, caches,
-//     targets, rockfall/avalanche seals, foes, player @), painted each frame.
-//   • Header strip: seed, turn, HP, and the nine connected regions (visited /
+// This file turns game state into pixels on a single canvas, drawn as monospace ASCII.
+// It is the view layer: one job — state → pixels. There is no DOM beyond the canvas.
+//
+// What it paints each frame:
+//   • The map: nine region tilesets (walls, floors, doors, gates, entries, caches,
+//     targets, rockfall/avalanche seals, foes, player @).
+//   • The header strip: seed, turn, HP, and the nine connected regions (visited /
 //     changed marked with ✱).
-//   • Right-hand UI panels: QUEST (label/target/clue/rumour), GEAR (gates,
-//     charges), THE TRAIL log (latest words last), pass-change banner, run-end
+//   • Right-hand UI panels: QUEST, GEAR, THE TRAIL log, pass-change banner, run-end
 //     outcome, credits line.
 //   • Overlays: title screen, four-odds encounter panel (1-4), run-end screen.
-// One job: state -> pixels. No DOM beyond the canvas.
+//
+// Nothing here mutates game state; it only reads from `state` and draws.
 import { FONT, FONT_SIZE, CELL_W, CELL_H, MAP_COLS, MAP_ROWS, REGION_COUNT, PAL, GEAR, QUESTS, FOES } from './config.js';
 import { TILES } from './worldgen.js';
 import { SCREEN_TITLE, SCREEN_PLAY, SCREEN_ENCOUNTER, SCREEN_OVER } from './rules.js';
 
+// Fixed canvas geometry in pixels. The map is drawn at MAP_X / MAP_Y and the HUD
+// panels sit to its right at HUD_X.
 const CW = 13.5, CH = 19;
 const MAP_X = 16, MAP_Y = 102;
 const HUD_X = MAP_X + MAP_COLS * CW + 18;
 const CANVAS_W = 1280, CANVAS_H = 640;
 
+// Build a renderer bound to a canvas element. Returns { draw, size }.
+// `draw(state)` paints one full frame for the given game state.
 export function createRenderer(canvas) {
   canvas.width = CANVAS_W;
   canvas.height = CANVAS_H;
   const ctx = canvas.getContext('2d');
   ctx.font = `${FONT_SIZE}px ${FONT}`;
-  ctx.textBaseline = 'top';
+  ctx.textBaseline = 'top'; // all y positions measure from the top of each glyph
 
+  // Draw a single glyph at (x, y) in `color`, at font size `px` (default FONT_SIZE).
   const glyph = (ch, x, y, color, px = FONT_SIZE) => {
     ctx.fillStyle = color;
     ctx.font = `${px}px ${FONT}`;
     ctx.fillText(ch, x, y);
   };
+  // Draw a string `str` at (x, y) in `color`, at size `px`, optionally bold.
   const text = (str, x, y, color, px = FONT_SIZE, bold = false) => {
     ctx.fillStyle = color;
     ctx.font = `${bold ? 'bold ' : ''}${px}px ${FONT}`;
     ctx.fillText(str, x, y);
   };
+  // Draw a bordered panel rectangle with an optional title chip at the top.
   const panel = (x, y, w, h, title) => {
     ctx.fillStyle = PAL.panel;
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = PAL.wall;
     ctx.lineWidth = 1;
+    // Half-pixel offset keeps the 1px stroke crisp on the pixel grid.
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     if (title) {
       ctx.fillStyle = PAL.bg;
@@ -48,6 +59,7 @@ export function createRenderer(canvas) {
     }
   };
 
+  // Paint the current region's tile grid plus foes and the player @ marker.
   function drawMap(state) {
     const region = state.world.regions[state.regionIndex];
     panel(MAP_X - 8, MAP_Y - 8, MAP_COLS * CW + 16, MAP_ROWS * CH + 16, `REGION ${state.regionIndex + 1}/9 — ${region.name.toUpperCase()}`);
@@ -69,7 +81,7 @@ export function createRenderer(canvas) {
         glyph(ch, px, py, color);
       }
     }
-    // alive foes drawn over their tiles: an ordinary encounter you can see coming
+    // Draw alive foes over their tiles so an encounter you can see coming is visible.
     ctx.font = `${FONT_SIZE}px ${FONT}`;
     for (const f of region.foes) {
       if (f.alive) glyph('!', MAP_X + f.x * CW, MAP_Y + f.y * CH, PAL.red);
@@ -77,10 +89,11 @@ export function createRenderer(canvas) {
     glyph('@', MAP_X + state.x * CW, MAP_Y + state.y * CH, PAL.white, FONT_SIZE + 2);
   }
 
+  // Paint the top header: game title, seed/turn/HP line, and the nine-region strip.
   function drawHeader(state) {
     text('WHEN THE MOUNTAIN CALLS — the ASCII roguelike', 16, 14, PAL.white, 18, true);
     text(`seed ${state.seed}  ·  turn ${state.turn}  ·  HP ${Math.max(0, state.hp)}/${state.maxHp}`, 560, 16, PAL.text);
-    // Region strip: nine connected nodes; the visited-and-changed carry a ✱.
+    // Region strip: nine connected nodes; visited-and-changed nodes carry a ✱.
     const sx = 16, sy = 58;
     for (let i = 0; i < REGION_COUNT; i++) {
       const r = state.world.regions[i];
@@ -99,6 +112,7 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Paint the QUEST panel: current quest label, target, wrapped clue, rumour tail.
   function drawQuestPanel(state) {
     const x = HUD_X, y = MAP_Y - 8, w = CANVAS_W - x - 16;
     panel(x, y, w, 172, 'QUEST');
@@ -118,6 +132,7 @@ export function createRenderer(canvas) {
     text(rw.slice(0, 47) + '…', x + 10, y + 140, PAL.dim, 11);
   }
 
+  // Paint the GEAR panel: carried gear, each item's label, charges, and gates it opens.
   function drawGearPanel(state) {
     const x = HUD_X, y = MAP_Y + 178, w = CANVAS_W - x - 16;
     panel(x, y, w, 96, 'GEAR (gates danger)');
@@ -132,6 +147,7 @@ export function createRenderer(canvas) {
     });
   }
 
+  // Paint THE TRAIL log panel: the last 9 log lines, newest last.
   function drawLog(state) {
     const x = HUD_X, y = MAP_Y + 286, w = CANVAS_W - x - 16;
     panel(x, y, w, 188, 'THE TRAIL (latest words last)');
@@ -141,6 +157,7 @@ export function createRenderer(canvas) {
     });
   }
 
+  // Paint the pass-change banner across the bottom of the map area, if one is active.
   function drawBanner(state) {
     if (!state.banner) return;
     const w = 700, x = (CANVAS_W - w) / 2, y = MAP_Y + MAP_ROWS * CH + 18;
@@ -151,6 +168,7 @@ export function createRenderer(canvas) {
     text(state.banner.detail.slice(0, 96), x + 16, y + 24, PAL.bg, 12);
   }
 
+  // Paint the encounter overlay: foe name and the four answer choices with odds.
   function drawEncounter(state) {
     const enc = state.encounter;
     const w = 640, h = 300;
@@ -176,6 +194,7 @@ export function createRenderer(canvas) {
     text('press 1 · 2 · 3 · 4', x + 20, y + h - 24, PAL.dim, 13);
   }
 
+  // Paint the run-end overlay: victory or death, plus the run's stats summary.
   function drawOver(state) {
     const w = 720, h = 320;
     const x = (CANVAS_W - w) / 2, y = 170;
@@ -198,16 +217,20 @@ export function createRenderer(canvas) {
     rows.forEach((r, i) => text(r, x + 24, y + 90 + i * 26, i === 0 ? PAL.amber : PAL.text, 14));
   }
 
+  // Paint the title screen: game name, seed note, and control hints.
   function drawTitle(state) {
     text('WHEN THE MOUNTAIN CALLS', 360, 250, PAL.white, 34, true);
     text(`seed ${state.seed} · one quest per seed · nine connected regions · the pass changes behind you`, 360, 300, PAL.text, 14);
     text('Arrows/WASD move @ one keyboard turn · 1-4 answer encounters · R rest · Enter begin', 360, 330, PAL.dim, 14);
   }
 
+  // Paint the credits line along the bottom edge of the canvas.
   function drawCredits() {
     text('CREDITS: all art is original hand-drawn ASCII made for this game — no third-party pack used. Original roguelike, not a fork or port.', 16, CANVAS_H - 22, PAL.dim, 12);
   }
 
+  // The single frame entry point: clear the canvas and dispatch to the right
+  // sub-painter based on `state.screen`, then always paint the credits line.
   function draw(state) {
     ctx.fillStyle = PAL.bg;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
