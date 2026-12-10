@@ -1,5 +1,17 @@
-// Static tuning constants for When the Mountain Calls: grid sizes, panel layout,
-// gear definitions, region roster and the colour palette. One job: numbers in one place.
+// Game tuning constants for When the Mountain Calls.
+//
+// Every number, string, and palette value that shapes the game world lives here,
+// in one place, so nothing is hard-coded into game logic itself:
+//   - canvas grid metrics   (font size, cell dimensions, map width/height)
+//   - region roster         (names, themes, dangers, gear gates)
+//   - gear                  (glyphs, labels, charges, gates, encounter bonuses)
+//   - gear spawn regions    (which region each piece of gear starts in)
+//   - quests                (labels, targets, clues, false rumours)
+//   - foes                  (names, glyphs, tough/sharp odds, loot)
+//   - colour palette        (ground, text, danger colours, etc.)
+//
+// Edit these constants to rebalance the game; worldgen and encounter logic read
+// from here and never mutate these objects.
 export const FONT_SIZE = 16;
 export const FONT = '"DejaVu Sans Mono", "Menlo", monospace';
 export const CELL_W = 10.5; // per-glyph advance measured for a 16px monospace font
@@ -36,7 +48,8 @@ export const GEAR = {
   salve: { glyph: 'h', label: 'healing salve', charges: 2, gates: [], bonus: {} },
 };
 
-// Where each gear piece waits, by region index (seeded jitter of +/-0 rows/cols happens in worldgen).
+// Where each gear piece waits, keyed by region index (0-based). Worldgen applies
+// its own seeded jitter on top of these anchor regions.
 export const GEAR_SPOTS = { crampons: 2, rope: 4, lantern: 5, staff: 1, cloak: 3, salve: 6 };
 
 // The three quests a seed may set, with the true clue written for each.

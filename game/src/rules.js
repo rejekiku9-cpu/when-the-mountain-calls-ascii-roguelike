@@ -1,7 +1,13 @@
-// The rules: one adventurer, keyboard turns, HP, gear with charges, encounters that
-// offer four shown-odds tactical choices (fight / sneak / use gear / retreat), gear-gated
-// region gates, the quest's true clue, and death ending the run with its outcome.
-// One job: advance the game state one action at a time, deterministically.
+// game/src/rules.js
+// The rules engine for the roguelike: one job — advance the game state one action
+// at a time, deterministically.
+// It owns: combat resolution (encounter odds + tactical choice outcomes), gear
+// effects (charges, counters per foe, gear-gated region gates), and quest/escape
+// rules (the quest's true clue at each target tile, the pass-down gate after the
+// quest, and death ending the run with its outcome).
+// Encounters offer four shown-odds tactical choices: fight / sneak / use gear /
+// retreat. Every roll comes from the encounter's own named sub-stream, so the same
+// seed and the same choice always replay the same result.
 import { MAX_HP, REGION_COUNT, FOES, GEAR, PAL } from './config.js';
 import { rngFor } from './rng.js';
 import { TILES, buildWorld, mutateRegion } from './worldgen.js';
@@ -111,7 +117,8 @@ export function resolveChoice(state, choice) {
   if (!enc) return;
   const rng = rngFor(state.seed, `res${enc.foe.id}t${state.turn}`);
   const odds = enc.odds;
-  state.stats[choice === 'gear' ? 'gearUses' : choice + 's'] += 1;
+  const statKey = choice === 'gear' ? 'gearUses' : choice + 's';
+  state.stats[statKey] += 1;
   if (choice === 'fight') {
     if (rng() < odds.fight) {
       const heal = Math.min(enc.foe.loot, state.maxHp - state.hp);

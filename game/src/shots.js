@@ -1,12 +1,31 @@
-// Screenshot scenes behind ?shot=cover|encounter|changed|end: each stages the real rules
-// forward from a fresh world for a fixed number of scripted steps (a deterministic
-// autopilot walking east along the pass), so the frame is what a real game looks like
-// and the same seed always gives the same frame. One job: produce the judge-visible moments.
+// Screenshot scenes behind ?shot=cover|encounter|changed|end.
+//
+// Each scene stages the real game rules forward from a fresh world for a fixed
+// number of scripted steps — a deterministic autopilot walking east along the pass.
+// The frame is what a real game looks like, and the same seed always gives the
+// same frame. One job: produce the judge-visible moments.
+//
+//   cover   - a few real turns of mid-run play (HUD + quest panels live)
+//   encounter - walk until a gear-counterable encounter shows the "use gear" choice
+//   changed   - cross two regions, re-enter region 1 to trigger the pass change
+//   end       - a reckless always-fight pilot; the run ends, win or die
+//
+// Exports stageShot(name, seed): builds a state, scripts the actions, returns
+// { state, screen } for the painter to render.
 import { createState, tryMove, resolveChoice, restAction, SCREEN_ENCOUNTER, SCREEN_PLAY, SCREEN_OVER } from './rules.js';
 import { TILES } from './worldgen.js';
 
+// Order the four encounter answers are indexed by. Kept in one place so the
+// index-based answerer (answerEncounter) and the scene scripts stay in sync.
+const CHOICE_ORDER = ['fight', 'sneak', 'gear', 'retreat'];
+
+// ---------------------------------------------------------------------------
+// Pathfinding
+// ---------------------------------------------------------------------------
+
 // Breadth-first path over the region grid: walls and fresh seals block, everything
 // else (floors, doors, gates, caches, foes) is walkable. Deterministic.
+// Returns true if the autopilot actually moved one step toward (tx, ty).
 function bfsStep(state, tx, ty) {
   const region = state.world.regions[state.regionIndex];
   const passable = (t) => t !== TILES.WALL && t !== '^' && t !== '~';
@@ -27,7 +46,7 @@ function bfsStep(state, tx, ty) {
   }
   const goalKey = ty * W + tx;
   if (!prev.has(goalKey)) return false;
-  // Walk back the parent chain to the first step.
+  // Walk back the parent chain to the first step off the current tile.
   let node = [tx, ty];
   while (prev.get(node[1] * W + node[0]) && !(prev.get(node[1] * W + node[0])[0] === state.x && prev.get(node[1] * W + node[0])[1] === state.y)) {
     node = prev.get(node[1] * W + node[0]);
@@ -40,8 +59,12 @@ function bfsStep(state, tx, ty) {
   return `${state.x},${state.y},${state.turn}` !== before;
 }
 
-// A pathfinding autopilot: walk the shortest route to the region gate (or any target),
-// answering every encounter with the best choice it can see.
+// ---------------------------------------------------------------------------
+// Autopilot
+// ---------------------------------------------------------------------------
+
+// A pathfinding autopilot: walk the shortest route to the region gate (or any
+// target), answering every encounter with the best choice it can see.
 function autopilotStep(state, target) {
   const region = state.world.regions[state.regionIndex];
   const t = target ?? region.exit;
@@ -55,12 +78,16 @@ function autopilotStep(state, target) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Encounter answering
+// ---------------------------------------------------------------------------
+
 function answerEncounter(state, choiceIndex) {
-  resolveChoice(state, ['fight', 'sneak', 'gear', 'retreat'][choiceIndex]);
+  resolveChoice(state, CHOICE_ORDER[choiceIndex]);
 }
 
-// Answer an encounter the way a thoughtful player would: gear if it counters, else the
-// best-odds non-gear choice, else retreat — and rest when badly hurt and unthreatened.
+// Answer an encounter the way a thoughtful player would: gear if it counters, else
+// the best-odds non-gear choice, else retreat.
 function answerWell(state) {
   const o = state.encounter.odds;
   if (o.gear && state.gear[o.gear] > 0) resolveChoice(state, 'gear');
@@ -69,12 +96,20 @@ function answerWell(state) {
   else resolveChoice(state, 'retreat');
 }
 
+// ---------------------------------------------------------------------------
+// Resting
+// ---------------------------------------------------------------------------
+
+// Rest a few turns to heal before pressing on (no foes on this tile).
 function maybeRest(state) {
   if (state.screen === SCREEN_PLAY && state.hp < 10) {
-    // Rest a few turns to heal before pressing on (no foes on this tile).
     for (let i = 0; i < 6 && state.hp < 16 && state.screen === SCREEN_PLAY; i++) restAction(state);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Scene staging
+// ---------------------------------------------------------------------------
 
 /** Stage the named scene and return the state and the screen to paint. */
 export function stageShot(name, seed) {

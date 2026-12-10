@@ -1,7 +1,13 @@
-// The renderer: one canvas painting the whole game as monospace ASCII. The map and the
-// HUD read at a glance: a header strip naming the seed and the nine regions (changed ones
-// marked), quest/clue/gear panels on the right, the encounter's four shown-odds choices
-// front and centre, the pass-change banner, the run-end outcome and a credits line.
+// game/src/render.js — ASCII/canvas renderer.
+// Job: turn game state into pixels on a single canvas, drawn as monospace ASCII.
+//   • Map: nine region tilesets (walls, floors, doors, gates, entries, caches,
+//     targets, rockfall/avalanche seals, foes, player @), painted each frame.
+//   • Header strip: seed, turn, HP, and the nine connected regions (visited /
+//     changed marked with ✱).
+//   • Right-hand UI panels: QUEST (label/target/clue/rumour), GEAR (gates,
+//     charges), THE TRAIL log (latest words last), pass-change banner, run-end
+//     outcome, credits line.
+//   • Overlays: title screen, four-odds encounter panel (1-4), run-end screen.
 // One job: state -> pixels. No DOM beyond the canvas.
 import { FONT, FONT_SIZE, CELL_W, CELL_H, MAP_COLS, MAP_ROWS, REGION_COUNT, PAL, GEAR, QUESTS, FOES } from './config.js';
 import { TILES } from './worldgen.js';
@@ -51,7 +57,7 @@ export function createRenderer(canvas) {
         const px = MAP_X + x * CW, py = MAP_Y + y * CH;
         let ch = t, color = PAL.dim;
         if (t === TILES.WALL) { ch = region.theme === 'ice' ? '▒' : region.theme === 'meadow' ? '"' : '#'; color = PAL.wall; }
-        else if (t === TILES.FLOOR) { ch = '.'; color = PAL.floor === '#161b24' ? PAL.ground : PAL.ground; }
+        else if (t === TILES.FLOOR) { ch = '.'; color = PAL.ground; }
         else if (t === TILES.DOOR) { ch = '+'; color = PAL.cyan; }
         else if (t === TILES.GATE) { ch = '>'; color = PAL.amber; }
         else if (t === TILES.ENTRY) { ch = '<'; color = PAL.amber; }

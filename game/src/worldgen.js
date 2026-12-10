@@ -1,7 +1,11 @@
-// World generation: from one seed it lays out all nine connected regions west to east,
-// each a carved grid with a west entrance and an east gate, gear caches, foes and the
-// quest's target. One job: seed -> world shape. A second job lives here too: mutateRegion,
-// the seeded "the pass has changed" event that rewrites a region you walk back into.
+// World generation: seeded procedural generation of the nine regions and their terrain/features.
+//
+// From one seed it lays out all nine connected regions west to east. Each region is a
+// carved grid with a west entrance ('<') and an east gate ('>'), a wandering corridor,
+// side chambers, gear caches, foes, and the quest's target - one job: seed -> world shape.
+// A second job lives here too: mutateRegion, the seeded "the pass has changed" event that
+// rewrites a region you walk back into (rockfall or avalanche seals a route, opens a
+// detour, stirs a fresh encounter).
 import { MAP_COLS, MAP_ROWS, REGION_COUNT, REGIONS, GEAR, GEAR_SPOTS, QUESTS } from './config.js';
 import { rngFor, pick } from './rng.js';
 
@@ -72,6 +76,8 @@ export function buildRegion(seed, index) {
   }
   let target = null;
   const questKey = questForSeed(seed);
+  // Where the quest's target sits: relic quest ends at the last region, curse at region 6,
+  // anything else at region 7. Only that region gets a target placed.
   const targetRegion = questKey === 'relic' ? REGION_COUNT - 1 : questKey === 'curse' ? 6 : 7;
   if (index === targetRegion) {
     const spot = place(grid, T.TARGET, rng, 800);

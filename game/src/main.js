@@ -1,6 +1,10 @@
-// Boot and the one loop: input becomes keyboard turns, the state advances one action at
-// a time, and the renderer paints. ?shot=cover|encounter|changed|end stages a screenshot
-// scene instead (paints twice, sets window.__shotReady).
+// Entry point for When the Mountain Calls.
+//
+// This file wires the game together: it builds the state, input, and renderer,
+// then runs either the full play loop (runGame) or a one-off screenshot scene
+// (runShot, triggered by ?shot=cover|encounter|changed|end). In the play loop
+// each frame reads one pending input, advances the state a single action at a
+// time, and repaints. Screenshot scenes paint twice and set window.__shotReady.
 import { createState, tryMove, resolveChoice, SCREEN_TITLE, SCREEN_PLAY, SCREEN_ENCOUNTER, SCREEN_OVER, CHOICES } from './rules.js';
 import { createInput } from './input.js';
 import { createRenderer } from './render.js';
@@ -40,7 +44,6 @@ function runShot(name) {
 function runGame() {
   const state = createState(seed);
   state.screen = SCREEN_TITLE;
-  let started = false;
   function frame() {
     requestAnimationFrame(frame);
     let act = input.take();
